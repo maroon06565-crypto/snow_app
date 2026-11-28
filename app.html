@@ -44,19 +44,42 @@
       font-size: 13px;
       margin: 4px 0;
     }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .mini-box {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+    }
+    .mini-label {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .mini-val {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--accent);
+      margin-top: 4px;
+    }
     .tabs {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
       margin-bottom: 14px;
     }
     .tab-btn {
-      padding: 10px;
+      padding: 10px 6px;
       border: 1px solid var(--border);
       border-radius: 10px;
       background: var(--card);
       color: var(--muted);
       font-weight: 700;
+      font-size: 13px;
       cursor: pointer;
     }
     .tab-btn.active {
@@ -132,6 +155,7 @@
       font-size: 13px;
       color: #a7f3d0;
       min-height: 18px;
+      word-break: break-word;
     }
   </style>
 </head>
@@ -140,153 +164,7 @@
     <div class="header">
       <h1 class="title">❄️ Snow Cloud Miner</h1>
       <p class="muted" id="userInfo">المستخدم: جاري التحميل...</p>
-      <p class="muted">مكافأة دورة 24 ساعة: <strong>0.20 USDT</strong></p>
-    </div>
-
-    <div class="tabs">
-      <button class="tab-btn active" data-tab="mineTab">التعدين</button>
-      <button class="tab-btn" data-tab="adsTab">الإعلانات</button>
-      <button class="tab-btn" data-tab="withdrawTab">السحب</button>
-    </div>
-
-    <div id="mineTab" class="panel active">
-      <h3>دورة التعدين (24 ساعة)</h3>
-      <div class="stat" id="rewardText">0.20 USDT</div>
-      <p class="muted" id="timerText">الحالة: جاهز لبدء دورة 24 ساعة</p>
-      <div class="progress-wrap">
-        <div class="progress-bar" id="progressBar"></div>
-      </div>
-      <button class="btn btn-primary" id="startMineBtn">بدء تعدين 24 ساعة</button>
-      <button class="btn btn-blue" id="claimMineBtn" disabled>استلام أرباح التعدين</button>
-    </div>
-
-    <div id="adsTab" class="panel">
-      <h3>قسم الإعلانات</h3>
-      <p class="muted">شاهد الإعلان ثم أكّد المشاهدة لإرسال الحدث إلى البوت.</p>
-      <button class="btn btn-blue" id="watchAdBtn">مشاهدة إعلان وتأكيد المكافأة</button>
-    </div>
-
-    <div id="withdrawTab" class="panel">
-      <h3>طلب سحب يدوي</h3>
-      <label class="muted">عنوان المحفظة (USDT TRC20 / BEP20):</label>
-      <input type="text" id="walletInput" placeholder="أدخل عنوان المحفظة" />
-      <label class="muted">المبلغ المطلوب (USDT):</label>
-      <input type="number" id="amountInput" step="0.01" min="0.01" placeholder="مثال: 1.00" />
-      <button class="btn btn-primary" id="withdrawBtn">إرسال طلب السحب</button>
-    </div>
-
-    <div class="status" id="statusMsg"></div>
-  </div>
-
-  <script>
-    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
-    if (tg) {
-      tg.ready();
-      tg.expand();
-    }
-
-    const user = tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user : null;
-    document.getElementById("userInfo").textContent = user
-      ? `المستخدم: ${user.first_name || ""} (@${user.username || "user"})`
-      : "المستخدم: وضع المعاينة";
-
-    const DURATION_MS = 24 * 60 * 60 * 1000;
-    const STORAGE_KEY = "snow_mine_end_time";
-
-    const tabBtns = document.querySelectorAll(".tab-btn");
-    const panels = document.querySelectorAll(".panel");
-    const timerText = document.getElementById("timerText");
-    const progressBar = document.getElementById("progressBar");
-    const startMineBtn = document.getElementById("startMineBtn");
-    const claimMineBtn = document.getElementById("claimMineBtn");
-    const watchAdBtn = document.getElementById("watchAdBtn");
-    const withdrawBtn = document.getElementById("withdrawBtn");
-    const statusMsg = document.getElementById("statusMsg");
-
-    tabBtns.forEach((btn) => {
-      btn.addEventListener("click", () => {
-        tabBtns.forEach((b) => b.classList.remove("active"));
-        panels.forEach((p) => p.classList.remove("active"));
-        btn.classList.add("active");
-        document.getElementById(btn.dataset.tab).classList.add("active");
-      });
-    });
-
-    function sendPayload(payloadObj) {
-      const raw = JSON.stringify(payloadObj);
-      if (tg && typeof tg.sendData === "function") {
-        tg.sendData(raw);
-        statusMsg.textContent = "تم إرسال الطلب إلى البوت.";
-      } else {
-        statusMsg.textContent = "معاينة المتصفح - البيانات الجاهزة: " + raw;
-      }
-    }
-
-    function formatRemaining(ms) {
-      const totalSec = Math.max(0, Math.floor(ms / 1000));
-      const h = String(Math.floor(totalSec / 3600)).padStart(2, "0");
-      const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, "0");
-      const s = String(totalSec % 60).padStart(2, "0");
-      return `${h}:${m}:${s}`;
-    }
-
-    function updateMiningUI() {
-      const endTime = Number(localStorage.getItem(STORAGE_KEY) || 0);
-      const now = Date.now();
-
-      if (!endTime) {
-        progressBar.style.width = "0%";
-        timerText.textContent = "الحالة: جاهز لبدء دورة 24 ساعة";
-        startMineBtn.disabled = false;
-        claimMineBtn.disabled = true;
-        return;
-      }
-
-      const remaining = endTime - now;
-      if (remaining > 0) {
-        const elapsed = DURATION_MS - remaining;
-        const pct = Math.min(100, Math.max(0, (elapsed / DURATION_MS) * 100));
-        progressBar.style.width = pct.toFixed(1) + "%";
-        timerText.textContent = `جاري التعدين... المتبقي: ${formatRemaining(remaining)}`;
-        startMineBtn.disabled = true;
-        claimMineBtn.disabled = true;
-      } else {
-        progressBar.style.width = "100%";
-        timerText.textContent = "اكتملت دورة 24 ساعة! يمكنك استلام 0.20 USDT";
-        startMineBtn.disabled = false;
-        claimMineBtn.disabled = false;
-      }
-    }
-
-    startMineBtn.addEventListener("click", () => {
-      const endTime = Date.now() + DURATION_MS;
-      localStorage.setItem(STORAGE_KEY, String(endTime));
-      updateMiningUI();
-      sendPayload({ action: "start_mine_24h", reward: 0.20 });
-    });
-
-    claimMineBtn.addEventListener("click", () => {
-      localStorage.removeItem(STORAGE_KEY);
-      updateMiningUI();
-      sendPayload({ action: "claim_mining", amount: 0.20 });
-    });
-
-    watchAdBtn.addEventListener("click", () => {
-      sendPayload({ action: "ad_watched" });
-    });
-
-    withdrawBtn.addEventListener("click", () => {
-      const wallet = document.getElementById("walletInput").value.trim();
-      const amount = parseFloat(document.getElementById("amountInput").value);
-      if (!wallet || isNaN(amount) || amount <= 0) {
-        statusMsg.textContent = "يرجى إدخال عنوان محفظة صحيح ومبلغ أكبر من 0.";
-        return;
-      }
-      sendPayload({ action: "withdraw", wallet, amount });
-    });
-
-    updateMiningUI();
-    setInterval(updateMiningUI, 1000);
-  </script>
-</body>
-</html>
+      <div class="stats-grid">
+        <div class="mini-box">
+          <div class="mini-label">المبلغ المودع</div>
+          <div class="mini-val
